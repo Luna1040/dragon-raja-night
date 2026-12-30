@@ -1,0 +1,169 @@
+// Runs in a dedicated worker. Replay only the supplied messages, so edits,
+// swipes, retries and branches cannot inherit a previous turn's selection.
+const change = /切换场景|转场|镜头(?:切到|转到|转向)|场景重置|重新开局|重开一局|另起一幕|换个场景|几天后|次日清晨|第二天早上|我独自离开/gu;
+const arrive = /(?:走进|进入|来到|到了|抵达|坐进|赶到|回到|回到家乡的|站在|坐在|走到|进了|留在|踏入|钻进|驶入|登上|身处|待在|在)(?:了|这家|那个|这座|那间)?[「“『]?$/u;
+const mention = /(?:回想|回忆|想起|提起|提到|说起|听说|听说过|谈论|聊起|问起|打听|关于|了解|离开|走出|去过|想去|前往|准备去|打算去|怎么去|如何去|去往)(?:了|这家|那个|这座|那间)?[「“『]?$/u;
+const route = /附近|周围|周边|邻近|隔壁|相邻|下一站|关联地点|通往|去处|怎么去|怎么走|哪里|路线|在哪|如何到|怎么到|前往|带路|问路/u;
+const leave = /离开了?这里|离开了?此地|走出店门|从这里离开|我们离开了|我独自走了/u;
+const recall = /^(?:那|这|再|刚才|刚刚|接着|继续|然后|他|她|它|两人|他们|她们|对方|大家|我们)|(?:一起|同伴|朋友|对方|兄弟|兄妹|师姐|师兄|跟他|跟她|问他|问她|看向他|看向她|对他|对她)/u;
+const quiet = /空无一人|无人|只写景|不加旁人|不要安排其他人|只有我一个|独自一人/u;
+const scope = /(?:离开|走出|从)(?:了|这家|这座|那间)?$/u;
+const stopword = /^(?:下车|下了车|下课|下楼|下意识|点了点头|点点头|点头|一起|一声不|一同|一路|一个人|一人|一下子|食指)/u;
+const specialNames = new Map([
+    ['路鸣泽', '路鸣泽（堂弟）'],
+    ['高天原', '海底高天原'],
+]);
+const localPeople = new Map([
+    ['上杉越的拉面摊','上杉越'], ['守夜人钟楼','守夜人'],
+    ['昂热的校长办公室','希尔伯特·让·昂热'], ['极乐馆','樱井小暮'],
+    ['中央主机控制室','诺玛'],
+]);
+const normal = text => String(text).normalize('NFKC').replace(/[•・‧]/gu,'·').toLowerCase();
+const escape = s => s.replace(/[.*+?^$(){}|[\]\\]/gu, '\\$&');
+const unique = items => [...new Set(items)];
+
+function valid(word, left, right) {
+    switch (word) {
+        case '零':
+            if (/时间$/u.test(left)) return false;
+            if (stopword.test(right)) return true;
+            return !/(?:[0-9一二三四五六七八九十百千万零第点归清化飘凋散残为]|接近|绝对|等于|降到|降至|变成|剩下|几乎是)$/u.test(left)
+                && !/^(?:和博弈|[食号件度点下时晨散碎花星用售钱落零头工距基式元蛋一二三四五六七八九十百千万0-9])/u.test(right);
+        case '乌鸦': return !/(?:一只|几只|一群|几群|两只|成群的|树上的)$/u.test(left) && !/^(?:群|飞过|啼叫)/u.test(right);
+        case '明非': return !/[说证表]$/u.test(left) && !/^[常法]/u.test(right);
+        case '白王': case '黑王': return !/^血(?:裔|脉|统)/u.test(right);
+        case '龙文': return !/^[化明]/u.test(right);
+        case '王将': return !/[黑白龙君天大国亲霸]$/u.test(left);
+        case '学生会': return !/^(?:被|把|对他|对她|受到|不会|吗|觉得|发现|经过|学到|选择)/u.test(right);
+        default: return !(/^0号/u.test(word) && /\d$/u.test(left));
+    }
+}
+function frame(messages) {
+    const history = messages.slice(-8).map(s => normal(s).trim());
+    for (let i = history.length - 1; i >= 0; --i) {
+        let start = 0;
+        for (const m of history[i].matchAll(change)) start = m.index + m[0].length;
+        if (start) {
+            history[i] = history[i].slice(start);
+            return history.slice(i);
+        }
+    }
+    return history;
+}
+
+export function makeIndex(catalog) {
+    if (catalog?.schema !== 1 || !catalog.people?.length || !catalog.places?.length ||
+        !catalog.goods?.length || !catalog.links?.length) throw Error('资料不完整');
+    const byName = new Map(), lookup = new Map();
+    for (const [kind, base] of [['people',1000],['places',2000],['goods',3000]]) {
+        catalog[kind].forEach((row, i) => {
+            const entry = {...row, kind, uid:base+i};
+            byName.set(row.n,entry);
+            for (const name of [row.n,...row.a]) {
+                const word = normal(name);
+                if (!word || lookup.has(word) && lookup.get(word) !== entry) throw Error('词条重名');
+                lookup.set(word,entry);
+            }
+        });
+    }
+    const pairs = catalog.links.map(([a,b,d]) => ({a:byName.get(a),b:byName.get(b),key:'links|'+a+'|'+b,d}));
+    if (pairs.some(p => p.a?.kind !== 'people' || p.b?.kind !== 'people')) throw Error('关系索引不完整');
+    // Match the whole label once. A venue like 诺顿馆 should not summon 诺顿.
+    const words = [...lookup.keys()].sort((a,b) => b.length-a.length);
+    const rx = new RegExp(words.map(escape).join('|'), 'gu');
+    function scan(text) {
+        const people = [], places = [], goods = [];
+        for (const match of text.matchAll(rx)) {
+            const word = match[0], at = match.index;
+            const before = text.slice(Math.max(0, at-14),at);
+            const after = text.slice(at+word.length,at+word.length+18);
+            if (!valid(word,before,after)) continue;
+            let row = lookup.get(word);
+            if (word === '路鸣泽' && (/(?:堂弟|叔叔家|小胖子|叔婶家)(?:的|那个)?$/u.test(before)
+                || /^(?:是他堂弟|这个小胖子|这位堂弟|这个堂弟)/u.test(after))) {
+                row = byName.get(specialNames.get(word));
+            }
+            if (word === '高天原' && /深海|海底|海沟|水下|遗址|沉没|神葬/u.test(before+after)) {
+                row = byName.get(specialNames.get(word));
+            }
+            if (row.kind === 'people') people.push(row);
+            else if (row.kind === 'goods') goods.push(row);
+            else places.push({row,before,after});
+            // "楚子航的村雨" explicitly identifies both an object and its owner.
+            const owner = word.split('的',1)[0];
+            const actor = word.includes('的') ? lookup.get(owner) : null;
+            if (actor?.kind === 'people' && actor !== row && !word.includes('堂弟')) people.push(actor);
+        }
+        return {people:unique(people),places,goods:unique(goods)};
+    }
+
+    return (messages,meta={}) => {
+        const lines = frame(messages);
+        if (!lines.length) return [];
+        const mask = (meta.mask || '').slice(-lines.length);
+        const turns = lines.map(scan), last = lines.length-1;
+        const current = turns[last], text = lines[last], edits = meta.edits || {};
+        let site, since = 0;
+        for (let i=0; i<=last; ++i) {
+            if (leave.test(lines[i])) { site=undefined; since=i; }
+            let next, score = 0;
+            for (const {row,before,after} of turns[i].places) {
+                if (scope.test(before) && row === site) { site=undefined; since=i; }
+                if (mention.test(before) || scope.test(before) || /^(?:的方向|的传闻|在哪里|怎么走|在哪|怎么去)/u.test(after)) continue;
+                const weight = arrive.test(before) ? 4 : row===site ? 3 : !site ? 2 : mask[i]==='a' || route.test(lines[i]) ? 0 : 1;
+                if (weight && weight >= score) { next=row; score=weight; }
+            }
+            if (next && site!==next) { site=next; since=i; }
+        }
+        const focus = new Set(current.people);
+        const persona = lookup.get(normal(meta.persona || '').trim());
+        if (persona?.kind === 'people') focus.add(persona);
+        const following = !current.people.length || recall.test(text);
+        const priorStart = Math.max(since,last-3);
+        if (!quiet.test(text)) {
+            // Keep dialogue partners for short replies, including the other
+            // speaker naming just one person in the previous exchange.
+            for (let i=last-1; i>=priorStart && focus.size<5; --i) {
+                if (!following && i < last-1) break;
+                for (const p of turns[i].people) {
+                    if (focus.size >= (following ? 4 : 3)) break;
+                    focus.add(p);
+                }
+                if (!following || turns[i].people.length && mask[i]!=='a') break;
+            }
+        }
+        const role = !quiet.test(text) && !route.test(text) && localPeople.get(site?.n);
+        const local = role && byName.get(role);
+        if (local && (current.places.some(p=>p.row===site) || /老板|招呼|点单|店主|校长|帮我|来一碗|再来|请问|找谁/u.test(text))) focus.add(local);
+        const cast = [...focus].slice(0,5), names = new Set(cast);
+        const result = new Map();
+        function add(uid,comment,content,order) {
+            if (!result.has(uid)) result.set(uid,{uid,comment,content,order});
+        }
+        const related = pairs.filter(p => names.has(p.a) && names.has(p.b));
+        if (related.length) {
+            const label = related.length===1 ? related[0].a.n+'与'+related[0].b.n : '人物关系（'+related.length+'组）';
+            add(4000,'关系｜'+label,'【人物关系】'+related.map(p=>edits[p.key] || p.d).join(' '),1090);
+        }
+        for (const [i,p] of cast.entries()) {
+            const kind = p===local && !current.people.includes(p) ? '相关人物' : '人物';
+            add(p.uid,kind+'｜'+p.n,'【'+p.n+'】'+(edits['people|'+p.n] || p.d),1070-i);
+        }
+        const places = unique([site,...current.places.map(x=>x.row)].filter(Boolean)).slice(0,3);
+        for (const [i,p] of places.entries()) {
+            const links = route.test(text) && p.to.length ? ' 相关地点有'+p.to.slice(0,5).join('、')+'，是否相通以实际路线为准。' : '';
+            const extra = p===site ? edits['scene|'+p.n] || p.s || '' : '';
+            add(p.uid,'地点｜'+p.n,'【'+p.n+' · '+p.p+'】'+(edits['places|'+p.n] || p.d)+extra+links,1050-i);
+        }
+        const goods = [...current.goods];
+        if (!goods.length && /刚才|它|这个|那个|这把|这柄|那把|那柄|这件|那件|继续|再来|怎么用|还要|拿起|打开|拆开|什么作用|有什么用|威力|副作用|范围|效果/u.test(text)) {
+            for (let i=last-1;i>=Math.max(since,last-2);--i) {
+                if (turns[i].goods.length) { goods.push(turns[i].goods.at(-1)); break; }
+            }
+        }
+        for (const [i,p] of goods.slice(0,5).entries()) {
+            add(p.uid,p.p+'｜'+p.n,'【'+p.n+' · '+p.p+'】'+(edits['goods|'+p.n] || p.d),1040-i);
+        }
+        return [...result.values()].sort((a,b)=>b.order-a.order).slice(0,11);
+    };
+}
