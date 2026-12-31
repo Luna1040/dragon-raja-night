@@ -1,8 +1,8 @@
-import {makeIndex} from './engine.js?v=1.0.0';
+import {makeIndex} from './engine.js?v=1.1.0';
 
 let index;
 async function load() {
-    const res = await fetch(new URL('./catalog.json?v=1.0.0', import.meta.url), {
+    const res = await fetch(new URL('./catalog.json?v=1.1.0', import.meta.url), {
         mode:'same-origin', credentials:'same-origin',
     });
     if (!res.ok) throw new Error('找不到本地资料');

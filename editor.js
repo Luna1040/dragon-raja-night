@@ -1,5 +1,5 @@
 const storageKey = 'dragon-raja-night.edits.v1';
-const kinds = { people: '人物', links: '关系', places: '地点', scene: '现场补充', goods: '设定与物品' };
+const kinds = { people: '人物', links: '关系', places: '地点', scene: '现场补充', goods: '设定与物品', events: '原著情节' };
 const cleanText = text => typeof text === 'string' && !/[{}\0]/.test(text) ? text.trim() : '';
 
 // The host may expand macros after retrieval. Validate even direct localStorage edits.
@@ -8,7 +8,7 @@ function readEdits() {
     if (!raw || typeof raw !== 'object' || Array.isArray(raw)) throw Error();
     const edits = {};
     for (const [key, value] of Object.entries(raw)) {
-        if (!/^(?:(?:people|places|scene|goods)\|[^|{}]+|links\|[^|{}]+\|[^|{}]+)$/.test(key)) continue;
+        if (!/^(?:(?:people|places|scene|goods|events)\|[^|{}]+|links\|[^|{}]+\|[^|{}]+)$/.test(key)) continue;
         const text = cleanText(value);
         if (text) edits[key] = text;
     }
@@ -30,9 +30,9 @@ function catalogRows(book) {
         const terms = [...names, ...extra].map(normalize);
         rows.set(key, { key, kind, label, terms, base: value.trim() });
     }
-    for (const kind of ['people', 'places', 'goods']) {
+    for (const kind of ['people', 'places', 'goods', 'events']) {
         for (const item of book[kind] || []) {
-            add(kind, [item.n], item.d, [...(item.a || []), ...(item.p ? [item.p] : [])]);
+            add(kind, [item.n], item.d, [...(item.a || []), ...(item.p ? [item.p] : []), ...(item.actors || []), ...(item.rules || []).flatMap(r=>r.flatMap(s=>s.split('|')))]);
             if (kind === 'places') add('scene', [item.n], item.s ?? '', item.a);
         }
     }

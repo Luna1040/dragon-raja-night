@@ -1,3 +1,5 @@
+import {makeStory, storyText} from './events.js?v=1.1.0';
+
 // Runs in a dedicated worker. Replay only the supplied messages, so edits,
 // swipes, retries and branches cannot inherit a previous turn's selection.
 const change = /切换场景|转场|镜头(?:切到|转到|转向)|场景重置|重新开局|重开一局|另起一幕|换个场景|几天后|次日清晨|第二天早上|我独自离开/gu;
@@ -35,11 +37,13 @@ function valid(word, left, right) {
         case '龙文': return !/^[化明]/u.test(right);
         case '王将': return !/[黑白龙君天大国亲霸]$/u.test(left);
         case '学生会': return !/^(?:被|把|对他|对她|受到|不会|吗|觉得|发现|经过|学到|选择)/u.test(right);
+        case '东京': return !right.startsWith('爱情故事');
         default: return !(/^0号/u.test(word) && /\d$/u.test(left));
     }
 }
 function frame(messages) {
-    const history = messages.slice(-8).map(s => normal(s).trim());
+    const history = messages.slice(-8).map(s => normal(s).trim()
+        .replace(/(?:不要|不许|别|不要再|不要让|不要去)(?:出现|提到|提起|写到|写进|写出|加入|安排|带入|引入|带上|剧透|涉及|扯到|跳到|跳去|跳过|转到|转去|演到|去|写|提|加|带)(?:到)?[^,。.!?;，、\n]{1,36}/gu,''));
     for (let i = history.length - 1; i >= 0; --i) {
         let start = 0;
         for (const m of history[i].matchAll(change)) start = m.index + m[0].length;
@@ -66,6 +70,7 @@ export function makeIndex(catalog) {
             }
         });
     }
+    const story = makeStory(catalog,byName);
     const pairs = catalog.links.map(([a,b,d]) => ({a:byName.get(a),b:byName.get(b),key:'links|'+a+'|'+b,d}));
     if (pairs.some(p => p.a?.kind !== 'people' || p.b?.kind !== 'people')) throw Error('关系索引不完整');
     // Match the whole label once. A venue like 诺顿馆 should not summon 诺顿.
@@ -79,6 +84,7 @@ export function makeIndex(catalog) {
             const after = text.slice(at+word.length,at+word.length+18);
             if (!valid(word,before,after)) continue;
             let row = lookup.get(word);
+            if (row.kind==='people' && /我(?:并?不是|不扮演|不叫|不演)$/u.test(before)) continue;
             if (word === '路鸣泽' && (/(?:堂弟|叔叔家|小胖子|叔婶家)(?:的|那个)?$/u.test(before)
                 || /^(?:是他堂弟|这个小胖子|这位堂弟|这个堂弟)/u.test(after))) {
                 row = byName.get(specialNames.get(word));
@@ -117,7 +123,14 @@ export function makeIndex(catalog) {
         }
         const focus = new Set(current.people);
         const persona = lookup.get(normal(meta.persona || '').trim());
+        const match = /只写景|不要安排其他人|只有我一个/u.test(text) ? null : story({lines,mask,turns,site,persona:persona?.n || meta.persona});
+        const incident = match && !match.past ? match.row : null;
+        if (incident?.place && !leave.test(text)) {
+            const inferred = byName.get(incident.place);
+            if (site !== inferred) { site=inferred; since=last; }
+        }
         if (persona?.kind === 'people') focus.add(persona);
+        for (const actor of incident?.actors || []) focus.add(byName.get(actor));
         const following = !current.people.length || recall.test(text);
         const priorStart = Math.max(since,last-3);
         if (!quiet.test(text)) {
@@ -140,14 +153,27 @@ export function makeIndex(catalog) {
         function add(uid,comment,content,order) {
             if (!result.has(uid)) result.set(uid,{uid,comment,content,order});
         }
-        const related = pairs.filter(p => names.has(p.a) && names.has(p.b));
+        if (match) {
+            const e = match.row;
+            add(e.uid,'原著｜'+e.n,storyText(match,edits['events|'+e.n]),1100);
+        }
+        // Keep stable relationships intact. Do not pre-load a later nickname or
+        // room assignment during the first exchange between these two people.
+        const related = pairs.filter(p => names.has(p.a) && names.has(p.b) &&
+            !(incident?.early && !edits[p.key] && p.a.n==='路明非' &&
+               ['陈墨瞳','芬格尔·冯·弗林斯','上杉绘梨衣','路鸣泽'].includes(p.b.n)));
         if (related.length) {
             const label = related.length===1 ? related[0].a.n+'与'+related[0].b.n : '人物关系（'+related.length+'组）';
             add(4000,'关系｜'+label,'【人物关系】'+related.map(p=>edits[p.key] || p.d).join(' '),1090);
         }
         for (const [i,p] of cast.entries()) {
             const kind = p===local && !current.people.includes(p) ? '相关人物' : '人物';
-            add(p.uid,kind+'｜'+p.n,'【'+p.n+'】'+(edits['people|'+p.n] || p.d),1070-i);
+            let profile=p.d;
+            if (incident?.early && ['1:1','1:2'].includes(incident.ch)) {
+                if (p.n==='路明非') profile=profile.replace(/^仕兰中学出身的卡塞尔学生，评级高达S级，/u,'仕兰中学出身，');
+                if (p.n==='芬格尔·冯·弗林斯') profile=profile.replace('和路明非同寝，','');
+            }
+            add(p.uid,kind+'｜'+p.n,'【'+p.n+'】'+(edits['people|'+p.n] || profile),1070-i);
         }
         const places = unique([site,...current.places.map(x=>x.row)].filter(Boolean)).slice(0,3);
         for (const [i,p] of places.entries()) {
