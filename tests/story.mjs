@@ -28,6 +28,42 @@ for (const e of db.events) {
     check(e.d,e.n);
 }
 const intro='初见诺诺 · 火之晨曦 · 第一幕 卡塞尔之门';
+const opening='故事从路明非刚刚见到诺诺开始';
+const card=JSON.parse(readFileSync(new URL('../dragon-raja-night-card.json',import.meta.url),'utf8'));
+for (const prompt of [opening, '**'+opening+'**', [card.data.first_mes,opening],
+    ['从哪里开始故事？','故事从**路明非**刚刚见到**诺诺**开始。'],
+    '从路明非刚抬头就看见诺诺那刻开始','从路明非在丽晶酒店和诺诺碰面写起',
+    '故事从路明非才刚认识诺诺开始','从路明非刚刚遇到陈墨瞳说起',
+    '以路明非刚刚遇见诺诺的那一刻开场','故事从路明非和诺诺刚见面开始',
+    '从路明非和陈墨瞳相遇那天写起','故事从路明非刚刚见到诺诺开始，写3000字以上']) {
+    const rows=check(prompt,intro);
+    const body=rows.map(row=>row.content).join('\n');
+    assert.equal(rows.length,4);
+    for (const s of ['【路明非】','【陈墨瞳】','【丽晶酒店','九楼','父母','紫色暗纹','慢跑鞋','棒球帽',
+        '竖条纹','四叶草','女洗手间','不知道女孩叫什么','前因只作背景']) assert(body.includes(s),s);
+    assert(!/师姐|S级|赵孟华|影院|电影院|告白|考生|等候叫名|回到早餐桌/u.test(body));
+}
+for (const cue of ['路明非刚刚见到诺诺','我在卡塞尔学院刚刚见到诺诺','故事从路明非刚刚在教室见到诺诺开始',
+    '故事从路明非刚刚见到诺诺的父亲开始','故事从路明非刚刚见到诺诺的照片开始',
+    '故事从楚子航刚刚见到诺诺开始','故事从路明非刚刚再次见到诺诺开始',
+    opening+'，他们已经是朋友',opening+'，两人从小认识',opening+'，地点是东京塔',
+    ['路明非跟诺诺早就认识了。','你想怎么开场？',opening],
+    '故事从我刚刚见到诺诺开始，我扮演原创角色']) check(cue,'');
+check('故事从路明非刚刚见到绘梨衣开始','深海初见绘梨衣');
+check('从路明非刚遇到芬格尔写起','初见芬格尔');
+check('故事从路明非刚见到夏弥开始','芝加哥遇见夏弥');
+check('从路明非刚见到源稚生开始','源稚生接机');
+check('故事从路明非刚刚和诺诺打星际开始','网上初遇诺诺');
+const inRoom=[opening,'她扬了扬眉毛。','我赶紧道歉','她看了他一眼。'];
+for (const messages of [inRoom.slice(0,3),[...inRoom,'你叫什么？'],[...inRoom,'路明非擦了擦眼泪。']]) {
+    const body=check(messages,intro).map(row=>row.content).join('');
+    assert(body.includes('沿用刚才的对话') && !/师姐|S级|猛地抬头/u.test(body));
+}
+check([...inRoom,'我回到餐桌旁。'],'回到早餐桌');
+check([...inRoom,'转场，我在卡塞尔学院找诺诺。'],'');
+check([...inRoom,'好几年后他们重逢了。'],'');
+check([opening,'她转身离开了。','继续'],'');
+check([opening,'她扬了扬眉毛。','我回到餐桌旁。','教授招手。','我坐下。'],'');
 for (const prompt of ['第一次见诺诺','初遇陈墨瞳','我和诺诺初次见面','路明非和陈墨瞳第一次见面',
     '路明非第一次遇到诺诺','首次遇见红发巫女','第一次见到诺诺','头一回见诺诺',
     '路明非走错女洗手间','从第一次见到诺诺的地方开始','初见诺诺，不要出现电影院解围',

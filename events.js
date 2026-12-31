@@ -1,5 +1,5 @@
 // Original-story references are matched afresh. Nothing advances a chapter counter.
-const fold = value => value.normalize('NFKC').toLowerCase().replace(/\s+/gu,'')
+const fold = value => value.normalize('NFKC').toLowerCase().replace(/[\s*_]+/gu,'')
     .replace(/陈墨[瞳童]|红发小?巫女/gu,'诺诺').replace(/绘里衣/gu,'绘梨衣')
     .replace(/凯撒/gu,'恺撒').replace(/楚师兄/gu,'楚子航').replace(/路师弟|衰小孩/gu,'路明非')
     .replace(/丽晶大酒店|丽晶饭店/gu,'丽晶酒店');
@@ -9,6 +9,13 @@ const custom = /原创角色|原创人物|自创|我的oc|扮演oc|我是oc|自�
 const known = /(?:不是|并非|算不上|不算|又不是|不再是|并不算)(?:俩人?|两人|我们|他们|我|他|她|路明非|诺诺|跟诺诺|和诺诺|的|第一个)?(?:的)?(?:第一|头一|初|首次)|从小(?:就)?(?:一起|认识|长大)|早就认识|早已认识|已经认识|一直认识|老相识|青梅竹马|并非初识|之前就见过|以前见过|不曾见过|没见过|还没见|从未见过|不想见|别写初见|不要写初见/u;
 const memory = /(?:回忆|回想|回顾|追忆|讲讲|记得|想起|提起|聊起|说起|复述|当年|哪一章|哪里见|在哪见|原著中|原著里|原文里|小说中|小说里|那时候)/u;
 const directed = /原著|原作|原剧情|小说中|小说里|开局|开场|从.{0,16}开始|重演|还原/u;
+// “刚见到” describes timing. Only interpret it as a first encounter when
+// framing an opening. Routine sightings and explicit reunions stay in place.
+const opening = /(?:故事|剧情|开头|开篇|开局|开场|序幕)(?:就|请|要|先|是|设定)?(?:从|由|是|在|开始于|设在|定在)|(?:从|以|由|打从).{1,60}(?:开始|写起|说起|讲起|演起|开头|开场|开篇|开局|切入|起笔|为起点)|开场|开篇|开局|作为故事起点/u;
+const later = /重逢|再见|再会|再遇|又见|又遇|又碰|再次|第[二三2-9]次|多年后|毕业后|入学后|入学以来|已经入学|返校|放学后|出任务|做任务|刚才|刚刚又|昨天|上次|之前见|见过面|老朋友|熟人|久别|久违|早已相识|师姐|交往|恋人|未婚|在一起了|发来|发给|打电话|视频通话|微信|梦里|照片|画像|遗像|(?:已经|早就|早已|已|本来|原本)?是(?:好|老|普通|男女)?(?:朋友|同学|搭档|情侣)|(?:前几天|之前|曾经).{0,6}认识|从.{1,10}回[来国]/u;
+const otherEncounter = /网上|线上|游戏|打星际|星际争霸|网聊|qq|电影院|影院|放映厅|文学社|表白|告白|还小黄鸭|源氏重工|洗手间回来|走出洗手间|回到(?:饭桌|餐桌|早餐桌)/u;
+const priorBeat = /离开|走出|转场|回到|出了(?:门|洗手间)|出了酒店|转身就走|走了|第二天|次日|片刻后|小时后|几天后|散场|转眼|换个场景|镜头切|时光|过了几年|不按原著|变成朋友|已经介绍|介绍完|后来|跳过/u;
+const table = /回到(?:早?餐桌|饭桌|桌边|旋转吧)|回(?:到|去)?吃(?:早饭|早餐)|回(?:到|去)?(?:早?餐桌|饭桌)旁/u;
 const overview = /大纲|提纲|概括|总结|梗概|概要|全章|整章|整幕|讲了什么/u;
 const carry = /^(?:继续|接着|然后|她说|他说|她怎么|他怎么|她会|他会|我怎么|我问她|我对她|我问他|我对他|我抬头|我擦|她呢|他呢|我愣|我说|我回答|再写|往下写|接下去|我点头|写下去|接下来)/u;
 const noCarry = /(?:离开|走出|回到|回去|转身就走|事后|后来|之后|片刻后|换到|跳到|结束|第二天|过了|翌日|转去|出了门|下一个|下一章|不再|走了|改成)/u;
@@ -57,10 +64,23 @@ function citation(text, chapters) {
     if (found.length===1) return found[0];
 }
 
-function encounter(name) {
+function encounter(name, startOnly=false) {
     const n = '(?:'+[name.n,...name.a].map(s=>escape(fold(s))).join('|')+')'+
         '(?!的?(?:父母|父亲|母亲|爸爸|妈妈|哥哥|妹妹|姐姐|弟弟|家人|照片|画像|未婚夫|男朋友|女朋友))';
     const pair = '(?:和|与|跟|同|遇上)';
+    if (startOnly) {
+        const lead='(?:路明非|明非|我)';
+        const just='(?:刚刚|刚|才刚刚|才刚|刚一|刚好|才)';
+        const action='(?:见到|见着|看见|看到|碰到|碰见|遇见|遇上|遇到|撞见|见了面|见面|相见|碰面|相遇|邂逅|打照面|认识)';
+        const where='(?:在|于)(?:丽晶酒店|洗手间|女洗手间|芝加哥火车站|芝加哥车站|候车厅|深海|海底|海里|机场)(?:里|内|中)?';
+        const how='(?:一?抬(?:头|眼)就?|正好|迎面|亲眼|无意间|意外)?';
+        const link='(?:刚刚|刚|才刚|才)?(?:同|与|和|跟)';
+        const when='(?:'+just+'(?:'+where+')?|(?:'+where+')?'+just+')';
+        return new RegExp('(?:'+lead+'(?:'+where+')?'+when+how+action+'(?:了|那个|那位|叫|名叫|「|“)*'+n+
+            '|'+n+when+how+action+'了?'+lead+
+            '|(?:'+lead+'(?:'+where+')?'+link+n+'|'+n+link+lead+')(?:两人|两个人|俩)?(?:'+where+')?(?:'+just+')?'+action+
+            '|'+lead+'(?:'+where+')?'+how+action+'了?'+n+'(?:的|那|这|时|开始|写起|开场|开篇|说起|讲起))','u');
+    }
     return new RegExp(first+'(?:了|的|到|过|那个|一个|叫|那位|名叫|红发的|被称为|小魔女|「|“)*'+n+'|'+
         time+pair+n+'.{0,4}(?:见面|相遇|相见|认识|碰面|打照面)|'+
         n+'(?:跟|与|和|同)?(?:我|路明非|明非)?(?:在.{1,8}?)?(?:的|是|那次)?'+first+'|'+
@@ -71,7 +91,8 @@ function encounter(name) {
 function compile(row, byName) {
     const rules = row.rules.map(rule=>rule.map(group=>[...new Set(group.split('|').map(fold))].sort((a,b)=>b.length-a.length)));
     const meet = row.meet && encounter(byName.get(row.meet));
-    return {row,rules,meet,description:fold(row.d)};
+    const start = row.meet && encounter(byName.get(row.meet),true);
+    return {row,rules,meet,start,description:fold(row.d)};
 }
 // Groups in a rule are conjunctive. Do not join widely separated mentions in a long message.
 function scoreRules(text, rules, boundary=0) {
@@ -98,7 +119,19 @@ export function makeStory(catalog, byName) {
     const entries=(catalog.events || []).map((e,i)=>({...e,uid:5000+i}));
     const chapters=entries.filter(e=>!e.scene);
     const compiled=entries.map(row=>compile(row,byName));
+    const encounters=compiled.filter(e=>e.start);
     const labels=new Set([...catalog.people,...catalog.places,...catalog.goods].flatMap(e=>[e.n,...e.a].map(fold)));
+    function openingScene(text, turn, query, users, persona) {
+        if (!opening.test(text) || later.test(text) || known.test(text) || otherEncounter.test(text)) return;
+        const options=encounters.filter(e=>(!query || query.ch===e.row.ch) && e.start.test(text));
+        if (options.length!==1) return;
+        const {row}=options[0];
+        if (!/路明非|明非/u.test(text) && (custom.test(text) || users.some(s=>custom.test(s)) ||
+            !defaultPersona.test(fold(persona || '')))) return;
+        if (users.some(s=>s.includes(fold(row.meet)) && (known.test(s) || later.test(s)))) return;
+        if (turn.places.some(p=>p.row.n!==row.place) || turn.people.some(p=>!row.actors.includes(p.n))) return;
+        return {row,met:true};
+    }
     function rank(text, boundary=0, picked=null) {
         let winner=null, top=0, tie=false;
         for (const {row,rules,meet,description} of compiled) {
@@ -116,7 +149,7 @@ export function makeStory(catalog, byName) {
         }
         return tie ? null : winner;
     }
-    return function pick({lines,mask,persona,turns,site}) {
+    return function pick({lines,mask,persona,turns,site}, replay=true) {
         const last=lines.length-1, now=fold(lines[last]), current=turns[last];
         if (!now || !compiled.length) return;
         if (labels.has(now.replace(/[。.,!?]+$/u,'')) && !/文学社包场|文学社告别聚会/u.test(now)) return;
@@ -124,15 +157,38 @@ export function makeStory(catalog, byName) {
         const users=history.filter((_,i)=>mask[i]!=='a').slice(-3);
         const recent=users.at(-1) || '';
         const query=citation(now,chapters);
-        const canon=!!query || directed.test(now);
+        const canon=!!query || directed.test(now) || opening.test(now);
         if (alt.test(now) || !canon && alt.test(recent)) return;
-        const past=memory.test(now) || overview.test(now);
+        const past=overview.test(now) || memory.test(now) && (!opening.test(now) || /回忆|回想|追忆|想起|回顾/u.test(now));
         if (query && overview.test(now)) return {row:query,past:true};
-        const directMeeting=compiled.find(e=>e.meet?.test(now) && (!query || query.ch===e.row.ch));
+        const directMeeting=encounters.find(e=>e.meet.test(now) && (!query || query.ch===e.row.ch));
         let match=directMeeting && !/线上|网上|网聊|网络|游戏|星际|qq|源氏重工|还给她|还小黄鸭/u.test(now) ?
             {row:directMeeting.row,met:true} : rank(now,0,query);
+        if (!match?.row.scene && mask[last]!=='a') {
+            match=openingScene(now,current,query,users,persona) || match;
+        }
         let carried=false;
         if (!match && query) return {row:query,past};
+        // Replay only the most recent encounter in this conversation branch.
+        // Keep the characters' limited knowledge for short replies like “我赶紧道歉”.
+        if (!match && replay && last && now.length<=100 && !past && !canon && !current.goods.length &&
+            !current.places.length && (!priorBeat.test(now) || table.test(now))) {
+            for (let i=last-1;i>=Math.max(0,last-6);i--) {
+                if (priorBeat.test(lines[i])) break;
+                if (mask[i]==='a') continue;
+                const priorText=history[i];
+                if (!opening.test(priorText) && !encounters.some(e=>e.meet.test(priorText))) continue;
+                const source=pick({lines:lines.slice(0,i+1),turns:turns.slice(0,i+1),mask:mask.slice(0,i+1),persona,site},false);
+                const row=source?.row;
+                if (!row?.meet || source.past || turns.slice(i+1).some(t=>t.places.some(p=>p.row.n!==row.place) ||
+                    t.people.some(p=>!row.actors.includes(p.n)))) break;
+                if (table.test(now) && row.place==='丽晶酒店' && !/想|打算|准备|要不要|要不|还没/u.test(now))
+                    return rank('丽晶酒店回到早餐桌');
+                if (!table.test(now) && !noCarry.test(now) && !later.test(now) && !known.test(now) && !custom.test(now))
+                    return {row,carried:true};
+                break;
+            }
+        }
         if (!match && last && now.length<=100 && (!noCarry.test(now) || /回到(?:早?餐桌|饭桌|桌边|旋转吧)/u.test(now))) {
             // A short reply may supply the missing half of a cue, never just a stale name.
             const context=history.at(-1).slice(-60)+'。';
@@ -189,7 +245,7 @@ export function makeStory(catalog, byName) {
             !(site.n==='卡塞尔学院' && row.ch==='1:1' && !/在卡塞尔|到了卡塞尔|走进卡塞尔/u.test(now))) {
             if (current.places.some(p=>p.row===site) || !canon && (carried || match.met)) return;
         }
-        return {row,hits,past,carried};
+        return {row,hits,past,carried,meeting:match.met};
     };
 }
 
@@ -197,7 +253,7 @@ export function makeStory(catalog, byName) {
 // sentence with the most matched clues, keeping unrelated parallel plots out.
 export function storyText(match, edit) {
     const {row,hits,past,carried}=match;
-    let body=edit || row.d;
+    let body=edit || (carried && row.ongoing) || row.d;
     if (!edit && !row.scene && hits?.length && !past) {
         const phrases=body.match(/[^。！？]+[。！？]?/gu) || [];
         let best=0;
@@ -207,6 +263,8 @@ export function storyText(match, edit) {
         }
     }
     const note=past ? '仅作回忆或查阅，保留当前场景。' :
-        (carried ? '承接已经发生的动作，勿重演。' : '以本局设定和已发生的事为准，后续由对话决定。');
+        carried ? '承接已经发生的动作，勿重演。' :
+        match.meeting && !edit ? '从两人照面的这一刻接写，前因只作背景。人物只知道当下所见所闻，以本局设定为准。' :
+        '以本局设定和已发生的事为准，后续由对话决定。';
     return '【原著参考｜'+row.n+'】'+body+'（'+note+'）';
 }

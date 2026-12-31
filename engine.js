@@ -1,4 +1,4 @@
-import {makeStory, storyText} from './events.js?v=1.1.0';
+import {makeStory, storyText} from './events.js?v=1.1.1';
 
 // Runs in a dedicated worker. Replay only the supplied messages, so edits,
 // swipes, retries and branches cannot inherit a previous turn's selection.
@@ -178,8 +178,9 @@ export function makeIndex(catalog) {
         const places = unique([site,...current.places.map(x=>x.row)].filter(Boolean)).slice(0,3);
         for (const [i,p] of places.entries()) {
             const links = route.test(text) && p.to.length ? ' 相关地点有'+p.to.slice(0,5).join('、')+'，是否相通以实际路线为准。' : '';
-            const extra = p===site ? edits['scene|'+p.n] || p.s || '' : '';
-            add(p.uid,'地点｜'+p.n,'【'+p.n+' · '+p.p+'】'+(edits['places|'+p.n] || p.d)+extra+links,1050-i);
+            const setting = incident?.place===p.n && incident.setting;
+            const extra = p===site ? edits['scene|'+p.n] || (!setting && p.s) || '' : '';
+            add(p.uid,'地点｜'+p.n,'【'+p.n+' · '+p.p+'】'+(edits['places|'+p.n] || setting || p.d)+extra+links,1050-i);
         }
         const goods = [...current.goods];
         if (!goods.length && /刚才|它|这个|那个|这把|这柄|那把|那柄|这件|那件|继续|再来|怎么用|还要|拿起|打开|拆开|什么作用|有什么用|威力|副作用|范围|效果/u.test(text)) {
