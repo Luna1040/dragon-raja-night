@@ -90,3 +90,24 @@
 - [百度百科 · 死侍（江南小说相关条目）](<https://bkso.baidu.com/item/%E6%AD%BB%E4%BE%8D/15872309>)
 - [百度百科 · 村雨（江南小说相关条目）](<https://bkso.baidu.com/item/%E6%9D%91%E9%9B%A8/14584759>)
 - [百度百科 · 狄克推多（江南小说相关条目）](<https://bkso.baidu.com/item/%E7%8B%84%E5%85%8B%E6%8E%A8%E5%A4%9A/68259241>)
+
+## 逐章提纲与版本说明
+
+Ⅰ至Ⅳ按原版单行本的幕、章及前后篇整理，共 109 节。Ⅲ 分上、中、下册，上册的前传与正传各自编号。Ⅴ 沿用旧连载，整理为 13 段，停在未完处。再版、修订版和重写本的章号与情节可能不同。
+
+- [中国作家网 · 《龙族》分卷目录](<https://www.chinawriter.com.cn/n1/2016/0705/c404025-28526003.html>)
+- [Quick China · 《龙族Ⅰ 火之晨曦》书目与目录](<https://www.quick-china.com/mag/detail/bk01079.html>)
+- [豆瓣读书 · 《龙族Ⅰ》初版书目](<https://book.douban.com/subject/4737329/>)
+- [新华书店 · 《龙族Ⅰ 火之晨曦》](<https://item.xhsd.com/items/1010000102955423>)
+- [《火之晨曦》第一幕 · 卡塞尔之门（网络本，核对网战及早餐初见场景）](<https://www.kanunu8.com/book3/7748/170165.html>)
+- [《龙族Ⅱ：悼亡者之瞳》书目与目录](<https://bkso.baidu.com/item/龙族Ⅱ：悼亡者之瞳/24272327>)
+- [豆瓣读书 · 《龙族Ⅱ》初版书目](<https://book.douban.com/subject/6434543/>)
+- [豆瓣读书《龙族Ⅲ·黑月之潮（上）》原版书目](<https://book.douban.com/subject/20472730/>)
+- [豆瓣读书《龙族Ⅲ·黑月之潮（中）》原版书目](<https://book.douban.com/subject/24877320/>)
+- [豆瓣读书《龙族Ⅲ·黑月之潮（下）》原版书目](<https://book.douban.com/subject/25825717/>)
+- [云台购《龙族Ⅲ·黑月之潮（下）》长江出版社原版目录](<https://www.yuntaigo.com/book.action?recordid=Zmtsa2ZsYzk3ODc1NDkyMjMyMjA%3D>)
+- [豆瓣读书 · 《龙族Ⅳ》初版书目与目录](<https://book.douban.com/subject/26650961/>)
+- [百度百科 · 《龙族Ⅳ：奥丁之渊》单行本与连载目录对照](<https://bkso.baidu.com/item/%E9%BE%99%E6%97%8F%E2%85%A3%EF%BC%9A%E5%A5%A5%E4%B8%81%E4%B9%8B%E6%B8%8A/24314437>)
+- [中国作家网 · 2018 年江南重启《龙族》连载](<https://www.chinawriter.com.cn/GB/n1/2018/0523/c405057-30006739.html>)
+- [百度百科 · 《龙族Ⅴ》篇名与连载目录](<https://bkso.baidu.com/item/龙族V：悼亡者的归来/22587750?fromModule=lemma_inlink>)
+- [中文维基百科 · 《龙族》系列书目及版本](<https://zh.wikipedia.org/wiki/龙族_%28江南%29>)
