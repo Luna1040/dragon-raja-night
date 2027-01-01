@@ -111,3 +111,13 @@
 - [中国作家网 · 2018 年江南重启《龙族》连载](<https://www.chinawriter.com.cn/GB/n1/2018/0523/c405057-30006739.html>)
 - [百度百科 · 《龙族Ⅴ》篇名与连载目录](<https://bkso.baidu.com/item/龙族V：悼亡者的归来/22587750?fromModule=lemma_inlink>)
 - [中文维基百科 · 《龙族》系列书目及版本](<https://zh.wikipedia.org/wiki/龙族_%28江南%29>)
+
+## 学生会舞蹈团与伊莎贝拉
+
+第一部的网络本与单行本分幕有别，以下按情节定位。第四部同一章同时使用“伊莎贝尔”和“伊莎贝拉”，扩展将两种译名指向同一人。
+
+- [《火之晨曦》星与花 · 安珀馆舞会](<https://www.kanunu8.com/book3/7748/170171.html>)
+- [《火之晨曦》兄弟 · 校园警报](<https://www.kanunu8.com/book3/7748/170172.html>)
+- [《悼亡者之瞳》血统契约 · 听证会入席](<https://99csw.com/book/3547/120160.htm>)
+- [《奥丁之渊》十五岁少年的葬礼 · 舞蹈团、主席交接和接站](<https://www.kanunu8.com/book2/10911/192658.html>)
+- [《悼亡者的归来》旧连载第九十九章 · 电音乐队](<https://www.kanunu8.com/book2/10943/194982.html>)
