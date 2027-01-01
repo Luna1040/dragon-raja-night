@@ -1,9 +1,9 @@
-import {mountEditor, getEdits, showMatches} from './editor.js?v=1.1.1';
+import {mountEditor, getEdits, showMatches} from './editor.js?v=1.1.2';
 
 const api = globalThis.SillyTavern;
 const ctx = api?.getContext?.();
 const events = ctx?.eventTypes ?? ctx?.event_types;
-const version = '1.1.1';
+const version = '1.1.2';
 const title = '龙族夜话';
 const book = title + '·按需资料 ' + version;
 const marker = 'cassell-zh-v1';
@@ -57,7 +57,7 @@ function unavailable(message) {
 
 function query(messages, meta) {
     if (!worker) {
-        const active = new Worker(new URL('./worker.js?v=1.1.1', import.meta.url), {
+        const active = new Worker(new URL('./worker.js?v=1.1.2', import.meta.url), {
             type:'module', name:'DragonRajaNight',
         });
         worker = active;

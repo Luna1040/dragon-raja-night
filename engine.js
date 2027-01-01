@@ -1,4 +1,4 @@
-import {makeStory, storyText} from './events.js?v=1.1.1';
+import {makeStory, storyText} from './events.js?v=1.1.2';
 
 // Runs in a dedicated worker. Replay only the supplied messages, so edits,
 // swipes, retries and branches cannot inherit a previous turn's selection.
@@ -71,6 +71,19 @@ export function makeIndex(catalog) {
         });
     }
     const story = makeStory(catalog,byName);
+    const dance = byName.get('蕾丝白裙少女团'), secretary = byName.get('伊莎贝拉');
+    const club = byName.get('卡塞尔学生会'), hall = byName.get('安珀馆');
+    const caesar = byName.get('恺撒·加图索');
+    // A dress alone (e.g. 陈雯雯) says nothing about membership.
+    // Resolve informal descriptions only in the student council's setting.
+    function danceCue(turn,text,site) {
+        if (turn.goods.includes(dance) || turn.people.includes(secretary) ||
+            /学生会的?舞会|[恺凯]撒的?舞会|安[珀柏]馆.{0,10}舞会|路主席的?(?:助理|秘书)|学生会主席的?(?:助理|秘书)/u.test(text)) return true;
+        if (/^(?:舞蹈团|舞蹈团团长)(?:是谁|叫什么|介绍一下)?[。?!]*$/u.test(text)) return true;
+        const studentScene=turn.goods.includes(club) || turn.people.includes(caesar) ||
+            site===hall || /学生会|路主席|安[珀柏]馆/u.test(text);
+        return studentScene && /(?:白色?的?(?:蕾丝|礼服|纱|长|舞)*裙|白衣).{0,5}(?:女孩|少女|女生|姑娘|舞伴)|(?:女孩|少女|女生|姑娘)们.{0,9}(?:白裙|白色长裙|排舞|排练|练舞)|舞蹈团|舞团|排练舞蹈|排练开场舞/u.test(text);
+    }
     const pairs = catalog.links.map(([a,b,d]) => ({a:byName.get(a),b:byName.get(b),key:'links|'+a+'|'+b,d}));
     if (pairs.some(p => p.a?.kind !== 'people' || p.b?.kind !== 'people')) throw Error('关系索引不完整');
     // Match the whole label once. A venue like 诺顿馆 should not summon 诺顿.
@@ -131,6 +144,20 @@ export function makeIndex(catalog) {
         }
         if (persona?.kind === 'people') focus.add(persona);
         for (const actor of incident?.actors || []) focus.add(byName.get(actor));
+        const topics = new Set((match?.row.topics || []).map(n=>byName.get(n)).filter(Boolean));
+        if (dance && secretary) {
+            const start=Math.max(since,last-3);
+            const groupReply=text.length<=90 && /她们|团员|团长|舞团|舞蹈团|这群|领舞|加入|搭话|邀舞|跳一支|换舞伴|接着|继续/u.test(text) &&
+                turns.slice(start,last).some((turn,i)=>danceCue(turn,lines[start+i],site));
+            if (focus.has(secretary) || groupReply || danceCue(current,text,site)) topics.add(dance);
+            const previousChair=/恺撒|凯撒|前任团长|上届团长|另一个团长/u.test(text) ||
+                (groupReply && !/路主席|路明非任|路明非当/u.test(text) &&
+                  lines.slice(start,last).some(s=>/[恺凯]撒.{0,8}(?:主席|时期|任内|时代)|恺撒的舞蹈团/u.test(s)));
+            if (topics.has(dance) && !quiet.test(text) && !previousChair &&
+                /团长|路主席的?(?:助理|秘书)|学生会主席的?(?:助理|秘书)|主席助理|谁带队|谁领队/u.test(text)) {
+                focus.add(secretary);
+            }
+        }
         const following = !current.people.length || recall.test(text);
         const priorStart = Math.max(since,last-3);
         if (!quiet.test(text)) {
@@ -182,7 +209,7 @@ export function makeIndex(catalog) {
             const extra = p===site ? edits['scene|'+p.n] || (!setting && p.s) || '' : '';
             add(p.uid,'地点｜'+p.n,'【'+p.n+' · '+p.p+'】'+(edits['places|'+p.n] || setting || p.d)+extra+links,1050-i);
         }
-        const goods = [...current.goods];
+        const goods = unique([...topics,...current.goods]);
         if (!goods.length && /刚才|它|这个|那个|这把|这柄|那把|那柄|这件|那件|继续|再来|怎么用|还要|拿起|打开|拆开|什么作用|有什么用|威力|副作用|范围|效果/u.test(text)) {
             for (let i=last-1;i>=Math.max(since,last-2);--i) {
                 if (turns[i].goods.length) { goods.push(turns[i].goods.at(-1)); break; }

@@ -21,7 +21,10 @@ function check(prompt,expected,persona='') {
     return rows;
 }
 for (const e of db.events) {
-    for (const rule of e.rules) check(rule.map(group=>group.split('|')[0]).join('，'),e.n);
+    for (const rule of e.rules) {
+        const rows=check(rule.map(group=>group.split('|')[0]).join('，'),e.n);
+        for (const name of e.topics || []) assert(rows.some(row=>row.comment.endsWith('｜'+name)),name);
+    }
     if (e.scene) continue;
     const entry=check('请给我《'+e.volume+'》'+e.section+'的提纲',e.n);
     assert(entry[0].content.includes(e.d));
@@ -107,4 +110,29 @@ assert(!memory.some(r=>r.comment==='地点｜丽晶酒店'));
 const edits={['events|'+intro]:'我的改写'};
 assert(select(['第一次见诺诺'],{edits})[0].content.includes('我的改写'));
 assert(!select(['第一次见诺诺'])[0].content.includes('我的改写'));
+const club='组织｜蕾丝白裙少女团';
+for (const cue of ['蕾丝白裙少女团','龙族的蕾丝白裙少女团好像没有词条？','学生会舞蹈团','学生会的舞蹈团',
+    '安珀馆有一群白裙女生','恺撒的舞蹈团','卡塞尔学生会的白裙女孩','白裙少女团正在排练',
+    ['我在安珀馆遇到一群白裙女生。','她们笑了。','我和她们搭话。']]) {
+    const rows=check(cue,'');
+    assert.equal(rows.filter(r=>r.comment===club).length,1);
+    assert(!rows.some(r=>r.comment==='人物｜伊莎贝拉'));
+}
+for (const cue of ['伊莎贝尔','伊莎贝拉','学生会舞蹈团团长是谁？',
+    ['白裙少女团在排练。','女孩们停了下来。','她们团长叫什么？']]) {
+    const rows=check(cue,'');
+    assert(rows.some(r=>r.comment===club) && rows.some(r=>r.comment==='人物｜伊莎贝拉'));
+}
+for (const cue of ['陈雯雯穿着白裙子','维也纳的芭蕾舞团','恺撒到了安珀馆','仕兰中学的舞蹈团正在排练',
+    ['白裙少女团在安珀馆。','她们看过来。','转场，陈雯雯和苏晓樯来了，我和她们搭话。']])
+    assert(!check(cue,'').some(r=>r.comment===club));
+const ball=check('我推门走进安珀馆的学生会舞会','安珀馆的开场舞');
+assert(ball.some(r=>r.comment===club) && !ball.some(r=>/伊莎贝拉|路主席|接任主席|听证会/u.test(r.content)));
+const earlier=check(['恺撒还是主席，舞蹈团正在排练。','女孩们停了下来。','她们的团长呢？'],'');
+assert(earlier.some(r=>r.comment===club) && !earlier.some(r=>r.comment==='人物｜伊莎贝拉'));
+const hearing=check('楚子航的听证会上，蕾丝白裙少女团也来了','听证会的黑色蕾丝裙');
+assert(hearing.some(r=>r.comment===club) && hearing[0].content.includes('黑色蕾丝长裙'));
+assert(check('伊莎贝尔开布加迪来接路主席','伊莎贝拉接站').some(r=>r.comment==='关系｜路明非与伊莎贝拉'));
+const revised={'goods|蕾丝白裙少女团':'我改写的舞团资料'};
+assert(select(['安珀馆的学生会舞会'],{edits:revised}).some(r=>r.content.includes('我改写的舞团资料')));
 console.log(count,'event retrieval tests passed');
